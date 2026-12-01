@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140e14">
+<title>一个没有钥匙孔的箱子</title>
+<link rel="stylesheet" href="pixelfont.css">
+
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#0b070c;overflow:hidden}
+  body{
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    -webkit-user-select:none;user-select:none;
+    font-family:'Zpix', ui-monospace, monospace;
+    font-size:24px;
+    line-height:34px;
+  }
+
+  #wrap{
+    position:fixed; inset:0;
+    display:grid; place-items:center;
+    background:#0b070c;
+    overflow:hidden;
+  }
+
+  #stage{
+    position:relative;
+    background:#0b070c;
+  }
+
+  #art{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;
+    -ms-interpolation-mode:nearest-neighbor;
+    display:block;
+  }
+
+  #ui{
+    position:absolute; inset:0;
+    pointer-events:none;
+    color:#c8b49a;
+  }
+  #ui > *{ pointer-events:auto }
+
+  /* ---------- 五个琴键（只有数字，键身画在画布里） ---------- */
+  #keys{ position:absolute; inset:0; pointer-events:none }
+  .key{
+    position:absolute;
+    border:0; padding:0; margin:0;
+    background:transparent;
+    font-family:inherit; font-size:24px; line-height:1;
+    color:#3b2a10;
+    display:flex; align-items:flex-end; justify-content:center;
+    padding-bottom:9px;
+    cursor:pointer;
+    pointer-events:auto;
+    -webkit-user-select:none;user-select:none;
+  }
+  .key:active{ color:#8a6a3a }
+
+  /* ---------- 提示 ---------- */
+  #hint{
+    position:absolute;
+    margin:0;
+    transform:translateX(-50%);
+    text-align:center;
+    color:#b9a288;
+    font-size:24px; line-height:34px;
+    white-space:pre-wrap;
+    opacity:0;
+    transition:opacity .8s ease;
+    pointer-events:none;
+    max-width:92%;
+  }
+  #hint.show{ opacity:1 }
+
+  /* ---------- F12 键帽 ---------- */
+  #f12{
+    position:absolute;
+    left:10px; bottom:10px;
+    font-family:inherit; font-size:24px; line-height:1;
+    color:#e0bd8a;
+    background:#2a1f16;
+    border:2px solid #6b543d;
+    border-bottom-color:#120d09;
+    border-right-color:#120d09;
+    padding:8px 12px 9px;
+    cursor:pointer;
+    opacity:0; pointer-events:none;
+    transition:opacity .6s ease, background .2s;
+  }
+  #f12.show{ opacity:1; pointer-events:auto }
+  #f12:active{ transform:translateY(2px) }
+
+  /* ---------- 静音 ---------- */
+  #mute{
+    position:absolute;
+    right:10px; top:10px;
+    width:44px; height:40px;
+    font-family:inherit; font-size:24px; line-height:1;
+    color:#c8a878;
+    background:#1d1611;
+    border:2px solid #3d3026;
+    cursor:pointer;
+    padding:0;
+  }
+  #mute:active{ transform:translateY(1px) }
+
+  /* ---------- 终章文字 ---------- */
+  #wish{
+    position:absolute;
+    left:0; right:0; bottom:5%;
+    padding:0 16px;
+    text-align:center;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+  #wish.show{ display:flex }
+  #wish .tag{
+    margin:0;
+    font-size:24px; line-height:24px;
+    letter-spacing:3px;
+    color:#e8c08a;
+    text-shadow:0 2px 0 #2a1206;
+  }
+  #wish h1{
+    margin:2px 0 4px;
+    font-size:48px; line-height:50px;
+    font-weight:400;
+    color:#fff3d6;
+    letter-spacing:2px;
+    text-shadow:0 3px 0 #3a1608, 0 0 12px rgba(255,180,90,.45);
+  }
+  #wish .lines{
+    max-width:760px;
+    color:#ffe7c8;
+    font-size:24px; line-height:36px;
+    text-shadow:0 2px 0 #2a1206;
+  }
+  #wish .lines p{ margin:0 }
+  #wish .lines .caret{ color:#ffcf8a }
+
+  /* ============ 控制台浮层：做成 DevTools 的「元素」面板 ============ */
+  #con{
+    position:fixed; inset:0; z-index:50;
+    display:grid; place-items:center;
+    padding:8px;
+    background:rgba(4,3,5,.94);
+    opacity:0; visibility:hidden;
+    transition:opacity .25s ease, visibility .25s ease;
+  }
+  #con.show{ opacity:1; visibility:visible }
+
+  .panel{
+    width:min(940px, 100%);
+    height:min(90vh, 800px);
+    display:flex; flex-direction:column;
+    background:#0d0b0a;
+    border:3px solid #5c4736;
+    box-shadow:0 0 0 3px #0d0b0a, 0 20px 60px rgba(0,0,0,.85);
+    font-family:'Zpix', monospace;
+    overflow:hidden;
+  }
+  .panel-top{
+    display:flex; align-items:center;
+    background:#1a1512;
+    border-bottom:3px solid #5c4736;
+    flex:0 0 auto;
+  }
+  .tab{
+    padding:9px 14px;
+    font-size:12px; line-height:12px;
+    color:#857260; letter-spacing:1px;
+    border-top:3px solid transparent;
+    white-space:nowrap;
+  }
+  .tab.on{ color:#ffd9a0; background:#0d0b0a; border-top-color:#ffd9a0 }
+  .panel-x{
+    margin-left:auto; margin-right:4px;
+    border:0; background:transparent; color:#857260;
+    font-family:inherit; font-size:24px; line-height:1; cursor:pointer;
+    padding:2px 8px;
+  }
+  .panel-x:hover{ color:#ffd9a0 }
+
+  .panel-body{
+    flex:1 1 auto; overflow:auto;
+    padding:12px 14px 30px;
+    color:#b9a288;
+    font-size:12px; line-height:22px;
+  }
+  .ln{ white-space:pre }
+  .i1{ padding-left:14px } .i2{ padding-left:28px }
+  .i3{ padding-left:42px } .i4{ padding-left:56px }
+  .t{ color:#8fb8e8 }
+  .a{ color:#e8b87a }
+  .s{ color:#a8d8a0 }
+  .c{ color:#5f7f4a }
+
+  /* 注释里的记事本：绿框 + 大字，整块的重点 */
+  .note{
+    margin:8px 0 8px 28px;
+    border:2px solid #3f5a32;
+    background:rgba(60,90,45,.07);
+    padding:16px 18px;
+    color:#a8d17e;
+    font-size:24px; line-height:38px;
+  }
+  .note .note-title{ color:#d2eab2; margin-bottom:12px }
+  .note p{ margin:0 }
+
+  @media (max-width:620px){
+    .note{ margin-left:0; padding:12px; font-size:24px; line-height:36px }
+    .i1{ padding-left:8px } .i2{ padding-left:16px }
+    .i3{ padding-left:24px } .i4{ padding-left:32px }
+    .panel{ height:min(92vh, 900px) }
+  }</style>
+</head>
+
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="art" aria-label="一个箱子"></canvas>
+    <div id="ui">
+      <div id="keys"></div>
+      <p id="hint"></p>
+      <button id="f12" type="button">F12</button>
+      <button id="mute" type="button" aria-label="声音">♪</button>
+
+      <div id="wish">
+        <p class="tag">HAPPY BIRTHDAY</p>
+        <h1 id="wishName">小茶</h1>
+        <div class="lines" id="wishLines"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="con" role="dialog" aria-modal="true" aria-label="控制台">
+  <div class="panel">
+    <div class="panel-top">
+      <span class="tab on">元素</span>
+      <span class="tab">样式</span>
+      <span class="tab">控制台</span>
+      <button class="panel-x" id="conClose" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div class="panel-body" id="conBody"></div>
+  </div>
+</div>
+
+<!--
+┌──────────────────────────────────────────────┐
+│  记事本 #1204                                 │
+│                                               │
+│  这是值得庆祝的一天，                          │
+│  几十年前的今日，她来到了这个世界上。          │
+│                                               │
+│  月份在前 日子在后，                           │
+│  乐谱正藏在另一条路由上，                      │
+│  也许在这里接上该日志的序号，会有新的收获。     │
+└──────────────────────────────────────────────┘
+-->
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==========================================================
+     CONFIG
+     ========================================================== */
+  const CONFIG = {
+    friendName: '小茶',
+    dateCode: '1204',
+    sequence: [1, 1, 2, 1, 4, 3],
+    hint: '也许……它的乐谱，在某个控制台上。',
+    wishes: [
+      '生日快乐！',
+      '祝你新的一年越来越漂亮，事业也能收获成功。',
+      '最后最后，奋斗之余也不要忘记了让自己吃饱！'
+    ],
+    bgm: './bgm.mp3',
+    useSynthBgm: true
+  };
+
+  const SEQ = CONFIG.sequence.map(function (n) { return n - 1; });
+  const $ = function (s) { return document.querySelector(s); };
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 只有触摸设备才给 F12 按钮；电脑让她自己按 F12
+  const isTouch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+  /* ==========================================================
+     画布：美术层（只有画，没有一个字）
+     ========================================================== */
+  const art = $('#art');
+  const ctx = art.getContext('2d');
+
+  let S = 3, W = 0, H = 0, L = {};
+  let screen = 'box';
+  let t0 = performance.now();
+  let finaleStart = 0;
+
+  const stage = $('#stage');
+  const ui = $('#ui');
+  const keysEl = $('#keys');
+  const hintEl = $('#hint');
+  const f12El = $('#f12');
+  const muteEl = $('#mute');
+  const wishEl = $('#wish');
+  const wishName = $('#wishName');
+  const wishLines = $('#wishLines');
+
+  function ruler() {
+    S = Math.max(2, Math.min(4, Math.round(innerHeight / 320)));
+    W = Math.ceil(innerWidth / S);
+    H = Math.ceil(innerHeight / S);
+
+    art.width = W;
+    art.height = H;
+    stage.style.width = (W * S) + 'px';
+    stage.style.height = (H * S) + 'px';
+    ctx.imageSmoothingEnabled = false;
+
+    layout();
+    placeUI();
+  }
+
+  function px(x, y, w, h, c) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function frame(x, y, w, h, c) {
+    px(x, y, w, 1, c); px(x, y + h - 1, w, 1, c);
+    px(x, y, 1, h, c); px(x + w - 1, y, 1, h, c);
+  }
+
+  /* ==========================================================
+     布局
+     ========================================================== */
+  function layout() {
+    const boxW = Math.round(Math.min(W * 0.58, H * 0.38, 300));
+    const boxH = Math.round(boxW * 0.94);
+    const keyGap = Math.max(2, Math.round(boxW * 0.018));
+    const keyH = Math.round(Math.min(boxH * 0.30, 38));
+    const gap = Math.round(boxW * 0.10);
+
+    const total = boxH + gap + keyH;
+    const top = Math.max(6, Math.round((H - total) * 0.46));
+
+    const bx = Math.round((W - boxW) / 2);
+    L.box = { x: bx, y: top, w: boxW, h: boxH };
+
+    const kw = Math.floor((boxW - keyGap * 4) / 5);
+    L.keys = [];
+    for (let i = 0; i < 5; i++) {
+      L.keys.push({ x: bx + i * (kw + keyGap), y: top + boxH + gap, w: kw, h: keyH });
+    }
+    L.hintY = top + boxH + gap + keyH + Math.round(boxH * 0.16);
+    L.gy = Math.round(H * 0.615);
+  }
+
+  /* 把 DOM 摆到画布对应的位置 */
+  function placeUI() {
+    for (let i = 0; i < keyBtns.length; i++) {
+      const k = L.keys[i];
+      const b = keyBtns[i];
+      b.style.left = (k.x * S) + 'px';
+      b.style.top = (k.y * S) + 'px';
+      b.style.width = (k.w * S) + 'px';
+      b.style.height = (k.h * S) + 'px';
+    }
+    hintEl.style.left = (W * S / 2) + 'px';
+    hintEl.style.top = (L.hintY * S) + 'px';
+  }
+
+  /* ==========================================================
+     声音
+     ========================================================== */
+  let ac = null, master = null, muted = false;
+  const KEY_FREQ = [392.00, 440.00, 493.88, 523.25, 587.33];
+  const N = { G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99 };
+
+  function audio() {
+    if (muted) return null;
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ac = new AC(); } catch (e) { return null; }
+      master = ac.createGain();
+      master.gain.value = 0.85;
+      master.connect(ac.destination);
+    }
+    if (ac.state === 'suspended') ac.resume().catch(function () {});
+    return ac;
+  }
+
+  function pluck(freq, when, dur, vol) {
+    const c = audio();
+    if (!c) return;
+    const t = when == null ? c.currentTime : when;
+    dur = dur || 1.9;
+    vol = vol == null ? 0.34 : vol;
+    const bus = c.createGain();
+    bus.gain.setValueAtTime(0.0001, t);
+    bus.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    bus.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    bus.connect(master);
+    [[1, 1], [2, 0.20], [3, 0.07], [4.02, 0.028]].forEach(function (p) {
+      const o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq * p[0];
+      const g = c.createGain();
+      g.gain.value = p[1];
+      o.connect(g); g.connect(bus);
+      o.start(t); o.stop(t + dur + 0.06);
+    });
+  }
+
+  function revealChord() {
+    const c = audio(); if (!c) return;
+    const t0 = c.currentTime;
+    [N.G4, N.B4, N.D5, N.G5].forEach(function (f, i) { pluck(f, t0 + i * 0.11, 3.4, 0.22); });
+    pluck(N.E5, t0 + 0.55, 3.0, 0.14);
+  }
+
+  const MELODY = [
+    [N.G4, .5], [N.G4, .5], [N.A4, 1], [N.G4, 1], [N.C5, 1], [N.B4, 2],
+    [N.G4, .5], [N.G4, .5], [N.A4, 1], [N.G4, 1], [N.D5, 1], [N.C5, 2],
+    [N.G4, .5], [N.G4, .5], [N.G5, 1], [N.E5, 1], [N.C5, 1], [N.B4, 1], [N.A4, 2],
+    [N.F5, .5], [N.F5, .5], [N.E5, 1], [N.C5, 1], [N.D5, 1], [N.C5, 2],
+    [0, 2]
+  ];
+
+  let bgmEl = null, bgmOn = false, bgmTimer = null;
+
+  function playMelodyOnce(beat) {
+    const c = audio(); if (!c) return 0;
+    let t = c.currentTime + 0.12;
+    const start = t;
+    MELODY.forEach(function (n) {
+      const dur = n[1] * beat;
+      if (n[0] > 0) pluck(n[0], t, Math.min(dur + 1.1, 2.4), 0.17);
+      t += dur;
+    });
+    return (t - start) * 1000;
+  }
+
+  function synthBgm() {
+    if (!CONFIG.useSynthBgm) return;
+    (function loop() {
+      if (!bgmOn || muted) return;
+      const len = playMelodyOnce(0.46);
+      bgmTimer = setTimeout(loop, len + 1400);
+    })();
+  }
+
+  function prepareBgm() {
+    if (!CONFIG.bgm || bgmEl) return;
+    const a = new Audio();
+    a.preload = 'auto'; a.loop = true; a.volume = 0; a.muted = muted; a.src = CONFIG.bgm;
+    a.addEventListener('error', function () { bgmEl = null; if (bgmOn) synthBgm(); }, { once: true });
+    try { a.load(); } catch (e) {}
+    bgmEl = a;
+  }
+
+  function startBgm() {
+    if (bgmOn) return;
+    bgmOn = true;
+    if (bgmEl) {
+      bgmEl.muted = muted;
+      const p = bgmEl.play();
+      if (p && p.catch) p.catch(function () {});
+      let v = 0;
+      const fade = setInterval(function () {
+        if (muted) { clearInterval(fade); return; }
+        v = Math.min(0.62, v + 0.04);
+        try { bgmEl.volume = v; } catch (e) {}
+        if (v >= 0.62) clearInterval(fade);
+      }, 55);
+      return;
+    }
+    synthBgm();
+  }
+
+  function stopBgm() {
+    bgmOn = false;
+    if (bgmTimer) { clearTimeout(bgmTimer); bgmTimer = null; }
+    if (bgmEl) { try { bgmEl.pause(); } catch (e) {} }
+  }
+
+  let armed = false;
+  function arm() {
+    if (armed) return;
+    armed = true;
+    audio();
+    prepareBgm();
+  }
+
+  /* ==========================================================
+     状态
+     ========================================================== */
+  let locked = false, input = [], hintOn = false, conOpen = false;
+  let pressed = {};
+  let keyBtns = [];
+
+  /* ==========================================================
+     画面一：箱子
+     ========================================================== */
+  function drawRoom(t) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1c1320');
+    g.addColorStop(0.45, '#2c1a24');
+    g.addColorStop(0.75, '#40261f');
+    g.addColorStop(1, '#281914');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = L.box.x + L.box.w / 2;
+    const cy = L.box.y + L.box.h * 0.5;
+    const r = Math.max(L.box.w, L.box.h) * 1.25;
+    const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    rg.addColorStop(0, 'rgba(255,178,98,.22)');
+    rg.addColorStop(0.45, 'rgba(255,140,70,.10)');
+    rg.addColorStop(1, 'rgba(255,120,50,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 墙脚：在箱子底下，别穿过琴键
+    const wallY = L.box.y + L.box.h + Math.round(L.box.h * 0.02);
+    px(0, wallY, W, 1, 'rgba(0,0,0,.30)');
+    px(0, wallY + 1, W, Math.round(H * 0.06), 'rgba(20,10,8,.28)');
+
+    // 浮尘
+    for (let i = 0; i < 26; i++) {
+      const fx = (i * 41.7 + t * 1.2) % W;
+      const fy = ((i * 67.3) % H) - Math.sin(t * 0.7 + i) * 4;
+      ctx.fillStyle = 'rgba(255,214,160,' + (0.08 + 0.08 * Math.sin(t + i)).toFixed(2) + ')';
+      ctx.fillRect(Math.round(fx), Math.round(fy), 1, 1);
+    }
+  }
+
+  function drawBox(t) {
+    const b = L.box;
+    const lidH = Math.round(b.h * 0.26);
+    const bodyH = b.h - lidH;
+
+    px(b.x - 4, b.y + b.h, b.w + 8, 2, 'rgba(0,0,0,.38)');
+
+    px(b.x, b.y + lidH, b.w, bodyH, '#6b4025');
+    const plank = Math.max(4, Math.round(b.w / 11));
+    for (let x = b.x; x < b.x + b.w; x += plank) {
+      px(x, b.y + lidH, 1, bodyH, 'rgba(0,0,0,.28)');
+      px(x + 1, b.y + lidH, 1, bodyH, 'rgba(255,190,130,.05)');
+    }
+    px(b.x, b.y + lidH, b.w, 1, '#8a5533');
+    px(b.x, b.y + b.h - 2, b.w, 2, '#3a2113');
+
+    px(b.x - 2, b.y, b.w + 4, lidH, '#7d4b2c');
+    px(b.x - 2, b.y, b.w + 4, 3, '#a86a3c');
+    px(b.x - 2, b.y + 3, b.w + 4, 1, '#5a341d');
+    px(b.x - 2, b.y + lidH - 4, b.w + 4, 2, '#3a2314');
+    px(b.x - 2, b.y + lidH - 2, b.w + 4, 2, '#22120a');
+    for (let x = b.x - 2; x < b.x + b.w + 2; x += plank) px(x, b.y, 1, lidH, 'rgba(0,0,0,.22)');
+
+    const hy = b.y + lidH - 3;
+    px(b.x + Math.round(b.w * 0.12), hy, Math.round(b.w * 0.10), 3, '#c8a262');
+    px(b.x + Math.round(b.w * 0.12), hy, Math.round(b.w * 0.10), 1, '#e8c98c');
+    px(b.x + Math.round(b.w * 0.78), hy, Math.round(b.w * 0.10), 3, '#c8a262');
+    px(b.x + Math.round(b.w * 0.78), hy, Math.round(b.w * 0.10), 1, '#e8c98c');
+
+    const pw = Math.round(b.w * 0.44);
+    const ph = Math.round(b.h * 0.15);
+    const pxx = b.x + Math.round((b.w - pw) / 2);
+    const pyy = b.y + lidH + Math.round((bodyH - ph) / 2);
+    px(pxx, pyy, pw, ph, '#b98f4e');
+    px(pxx, pyy, pw, 1, '#e6c489');
+    px(pxx, pyy + ph - 1, pw, 1, '#7a5a2b');
+    px(pxx, pyy, 1, ph, '#d9b06a');
+    px(pxx + pw - 1, pyy, 1, ph, '#7a5a2b');
+
+    const gap = pw / 6;
+    for (let i = 0; i < 5; i++) {
+      const dx = Math.round(pxx + gap * (i + 1));
+      const dy = Math.round(pyy + ph / 2);
+      px(dx - 1, dy - 1, 2, 2, '#2a1c08');
+      px(dx - 1, dy - 2, 2, 1, 'rgba(255,235,190,.35)');
+    }
+  }
+
+  function drawKeys() {
+    const now = performance.now();
+    for (let i = 0; i < 5; i++) {
+      const k = L.keys[i];
+      const down = pressed[i] && (now - pressed[i] < 110);
+      const dy = down ? 2 : 0;
+
+      // 键座（厚度）
+      px(k.x, k.y + k.h - 4, k.w, 4, '#3f2b1c');
+      px(k.x, k.y + k.h - 1, k.w, 1, '#241708');
+      // 键身
+      px(k.x, k.y + dy, k.w, k.h - 4, down ? '#dfbd7e' : '#f0e1bd');
+      // 顶面高光
+      px(k.x, k.y + dy, k.w, 2, down ? '#f6dfae' : '#fffaea');
+      // 右侧阴影
+      px(k.x + k.w - 2, k.y + dy + 2, 2, k.h - 6, down ? '#c9a86e' : '#c9b088');
+      // 底部缝
+      px(k.x, k.y + k.h - 5, k.w, 1, down ? '#c9a86e' : '#cdb896');
+    }
+  }
+
+  /* ==========================================================
+     画面二：终章
+     ========================================================== */
+  const PAL = {
+    sky0: '#060a20', sky1: '#0d1436', sky2: '#191f52', sky3: '#2e2558', sky4: '#6b3448',
+    star: '#dfe8ff', starW: '#fff6e0',
+    tree: '#0a0e1e', treeFar: '#131936',
+    groundA: '#20141a', groundB: '#120c10',
+    wood: '#4a2c18', woodLt: '#6f4126', woodDk: '#28160c',
+    fire1: '#ff5a1e', fire2: '#ff8a35', fire3: '#ffb03a', fire4: '#ffe08a', fireC: '#fffbe0',
+    suit: '#e8f0fd', suitDk: '#aebcd8', visor: '#6fd6f6', pack: '#8f9fbd'
+  };
+  const ASTRO_MAP = { W: PAL.suit, C: PAL.visor, S: PAL.suitDk, P: PAL.pack };
+  const ASTRO_SIT = ['..WWW..', '.WWWWW.', '.WCCCW.', '..WWW..', '.SSSSS.', 'SSSSSSS', '.S...S.'];
+  const ASTRO_STAND = ['..WWW..', '.WWWWW.', '.WCCCW.', '.WWWWW.', '..WWW..', 'PPSSSPP', 'SSSSSSS', '.SS.SS.', '.S...S.'];
+
+  let stars = [], trees = [], flies = [], embers = [];
+
+  function sceneGeom() {
+    const gy = L.gy;
+    return {
+      gy: gy,
+      cx: Math.round(W / 2),
+      cw: Math.round(Math.min(W * 0.34, H * 0.34)),
+      fireX: Math.round(W * 0.24),
+      fireS: Math.max(5, Math.round(Math.min(W * 0.08, H * 0.07))),
+      cakeX: Math.round(W * 0.60),
+      a1x: Math.round(W * 0.055),
+      a2x: Math.round(W * 0.335),
+      a3x: Math.round(W * 0.845)
+    };
+  }
+
+  function seed() {
+    const gm = sceneGeom();
+    stars = [];
+    const n = Math.round(W * H / 700);
+    for (let i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W, y: Math.random() * gm.gy * 0.88,
+        p: Math.random() * 6.283, s: Math.random() < 0.12 ? 2 : 1,
+        c: Math.random() < 0.25 ? PAL.starW : PAL.star
+      });
+    }
+    trees = [];
+    const tn = Math.max(5, Math.round(W / 26));
+    for (let i = 0; i < tn; i++) {
+      const far = Math.random() < 0.45;
+      const h = Math.round(gm.gy * (far ? 0.13 + Math.random() * 0.07 : 0.20 + Math.random() * 0.14));
+      trees.push({
+        x: Math.round((i + 0.2 + Math.random() * 0.6) * (W / tn)),
+        h: h, wid: Math.max(3, Math.round(h * (far ? 0.24 : 0.32))), far: far
+      });
+    }
+    flies = [];
+    for (let i = 0; i < 9; i++) {
+      flies.push({ x: Math.random() * W, y: gm.gy - Math.random() * H * 0.14, p: Math.random() * 6.283, sp: 0.4 + Math.random() * 0.7 });
+    }
+    embers = [];
+  }
+
+  function sprite(x, y, grid, flip, sc) {
+    for (let r = 0; r < grid.length; r++) {
+      const row = grid[r];
+      for (let c = 0; c < row.length; c++) {
+        const col = ASTRO_MAP[row[c]];
+        if (!col) continue;
+        ctx.fillStyle = col;
+        ctx.fillRect(flip ? x + (row.length - 1 - c) * sc : x + c * sc, y + r * sc, sc, sc);
+      }
+    }
+  }
+
+  function drawSky(t, gm) {
+    const g = ctx.createLinearGradient(0, 0, 0, gm.gy);
+    g.addColorStop(0, PAL.sky0); g.addColorStop(0.42, PAL.sky1);
+    g.addColorStop(0.74, PAL.sky2); g.addColorStop(0.92, PAL.sky3);
+    g.addColorStop(1, PAL.sky4);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, gm.gy + 2);
+
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      ctx.globalAlpha = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.p));
+      ctx.fillStyle = s.c;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), s.s, s.s);
+    }
+    ctx.globalAlpha = 1;
+
+    drawPlanet(Math.round(W * 0.82), Math.round(H * 0.12), Math.max(3, Math.round(W * 0.032)));
+  }
+
+  function drawPlanet(cx, cy, r) {
+    const rx = r * 2.0, ry = r * 0.5;
+    ctx.save(); ctx.globalAlpha = 0.5;
+    for (let a = Math.PI; a < Math.PI * 2; a += 0.05) px(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 1, 1, '#c9a86a');
+    ctx.restore();
+
+    for (let y = -r; y <= r; y++) {
+      const dx = Math.round(Math.sqrt(Math.max(0, r * r - y * y)));
+      if (dx <= 0) continue;
+      let c = '#5b76b4';
+      if (y > r * 0.15) c = '#4a649c';
+      if (Math.abs(y) < r * 0.16) c = '#7690cc';
+      px(cx - dx, cy + y, dx * 2, 1, c);
+    }
+
+    ctx.save(); ctx.globalAlpha = 0.85;
+    for (let a = 0; a < Math.PI; a += 0.05) px(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 1, 1, '#e2c48a');
+    ctx.restore();
+  }
+
+  function drawTrees(gm) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < trees.length; i++) {
+        const tr = trees[i];
+        if ((pass === 0) !== tr.far) continue;
+        const color = tr.far ? PAL.treeFar : PAL.tree;
+        const base = gm.gy + (tr.far ? -1 : 1);
+        for (let y = 0; y < tr.h; y++) {
+          const p = y / tr.h;
+          const w = Math.max(1, Math.round(Math.pow(p, 0.85) * tr.wid));
+          px(tr.x - w, base - tr.h + y, w * 2 + 1, 1, color);
+        }
+        px(tr.x - 1, base - 1, 2, 3, color);
+      }
+    }
+  }
+
+  function drawGround(t, gm) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const warm = ctx.createLinearGradient(0, gm.gy - H * 0.10, 0, gm.gy + 2);
+    warm.addColorStop(0, 'rgba(255,140,80,0)');
+    warm.addColorStop(1, 'rgba(255,132,72,.20)');
+    ctx.fillStyle = warm;
+    ctx.fillRect(0, Math.round(gm.gy - H * 0.10), W, Math.round(H * 0.10) + 2);
+    ctx.restore();
+
+    const g = ctx.createLinearGradient(0, gm.gy, 0, H);
+    g.addColorStop(0, PAL.groundA); g.addColorStop(1, PAL.groundB);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, gm.gy, W, H - gm.gy);
+
+    // 地面颗粒
+    for (let i = 0; i < 90; i++) {
+      const gx = (i * 73.1 + 11) % W;
+      const gyy = gm.gy + 3 + ((i * 41.7) % Math.max(1, H - gm.gy));
+      if (i % 7 === 0) {
+        px(gx, gyy, 1, 1, 'rgba(255,196,142,.10)');
+      } else {
+        px(gx, gyy, 1, 1, 'rgba(0,0,0,.22)');
+      }
+    }
+
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const r = gm.fireS * 6;
+    const fg = ctx.createRadialGradient(gm.fireX, gm.gy, 0, gm.fireX, gm.gy, r);
+    fg.addColorStop(0, 'rgba(255,150,60,.26)');
+    fg.addColorStop(0.5, 'rgba(255,120,40,.08)');
+    fg.addColorStop(1, 'rgba(255,100,30,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, gm.gy - 2, W, H - gm.gy + 2);
+    ctx.restore();
+  }
+
+  function flame(x, yBase, h, wMax, colors, t, sv) {
+    for (let i = 0; i < h; i++) {
+      const p = i / h;
+      const wob = 0.72 + 0.28 * Math.sin(t * 9 + sv + p * 7);
+      let w = Math.round(wMax * (1 - p) * wob);
+      if (w < 1) w = 1;
+      const ci = Math.min(colors.length - 1, Math.floor(p * colors.length));
+      px(x - Math.floor(w / 2), yBase - i, w, 1, colors[ci]);
+    }
+  }
+
+  function drawFire(t, gm) {
+    const x = gm.fireX, gy = gm.gy, s = gm.fireS;
+    const lit = Math.min(1, Math.max(0, (t - 0.35) / 1.1));
+    if (lit <= 0) return;
+
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const r = s * 5.5 * (0.75 + lit * 0.25);
+    const rg = ctx.createRadialGradient(x, gy - s, 0, x, gy - s, r);
+    rg.addColorStop(0, 'rgba(255,170,90,' + (0.42 * lit).toFixed(3) + ')');
+    rg.addColorStop(0.35, 'rgba(255,130,60,' + (0.16 * lit).toFixed(3) + ')');
+    rg.addColorStop(1, 'rgba(255,110,40,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(x - r, gy - s - r, r * 2, r * 2);
+    ctx.restore();
+
+    px(x - s * 0.95, gy - 1, s * 1.9, 2, PAL.wood);
+    px(x - s * 0.7, gy - 2, s * 1.4, 1, PAL.woodLt);
+    px(x - s * 0.2, gy - 3, s * 0.4, 1, PAL.woodDk);
+
+    if (lit < 0.35) return;
+    const h = s * 1.55 * lit;
+    flame(x, gy - 2, Math.round(h), Math.max(2, Math.round(s * 0.95)),
+      [PAL.fire1, PAL.fire1, PAL.fire2, PAL.fire2, PAL.fire3], t, 0);
+    flame(x + 1, gy - 2, Math.round(h * 0.72), Math.max(1, Math.round(s * 0.6)),
+      [PAL.fire2, PAL.fire3, PAL.fire4], t * 1.3, 2.1);
+    flame(x, gy - 2, Math.round(h * 0.45), Math.max(1, Math.round(s * 0.32)),
+      [PAL.fire4, PAL.fireC], t * 1.7, 4.2);
+  }
+
+  function cream(x, y, w, h) {
+    px(x, y, w, h, '#fff4e2');
+    px(x, y, w, 1, '#fffdf6');
+    const n = Math.max(3, Math.round(w / 7));
+    const bw = Math.max(2, Math.round(w / n) - 2);
+    for (let i = 0; i < n; i++) px(x + 1 + Math.round(i * (w - 2) / n), y + h, bw, 1 + (i % 2), '#fdeedb');
+  }
+
+  function drawCake(t, gm) {
+    const cx = gm.cakeX, gy = gm.gy, w = gm.cw;
+    const bh = Math.max(7, Math.round(w * 0.30));
+    const tw = Math.round(w * 0.60);
+    const th = Math.max(5, Math.round(w * 0.22));
+    const x0 = cx - Math.round(w / 2);
+    const y0 = gy - bh;
+    const tx = cx - Math.round(tw / 2);
+    const ty = y0 - th;
+
+    px(x0 - w * 0.10, gy - 3, w * 1.20, 3, PAL.wood);
+    px(x0 - w * 0.10, gy - 3, w * 1.20, 1, PAL.woodLt);
+
+    ctx.save(); ctx.globalAlpha = 0.45;
+    px(x0 - w * 0.16, gy + 1, w * 1.32, 2, '#02040a');
+    ctx.restore();
+
+    px(x0, y0, w, bh, '#e9a865');
+    px(x0, y0, w, Math.round(bh * 0.45), '#f5bf85');
+    px(x0, y0 + Math.round(bh * 0.72), w, Math.round(bh * 0.28), 'rgba(150,78,34,.28)');
+    px(x0 + w * 0.80, y0, w * 0.20, bh, 'rgba(120,58,24,.22)');
+    cream(x0, y0, w, Math.max(2, Math.round(bh * 0.28)));
+
+    for (let i = 0; i < 5; i++) {
+      const dx = x0 + Math.round(w * 0.12) + i * Math.round(w * 0.18);
+      px(dx, y0 + Math.round(bh * 0.58), 1, 1, '#e2636c');
+      px(dx, y0 + Math.round(bh * 0.58) + 1, 1, 1, '#f7898f');
+    }
+
+    px(tx, ty, tw, th, '#f0b878');
+    px(tx, ty, tw, Math.round(th * 0.5), '#f9cc96');
+    px(tx + tw * 0.82, ty, tw * 0.18, th, 'rgba(120,58,24,.20)');
+    cream(tx, ty, tw, Math.max(2, Math.round(th * 0.30)));
+
+    const ch = Math.max(5, Math.round(w * 0.17));
+    const spots = [-0.21, 0, 0.21];
+    for (let i = 0; i < spots.length; i++) {
+      const cxx = cx + Math.round(w * spots[i]);
+      const cy0 = ty - ch;
+      px(cxx - 1, cy0, 2, ch, '#fff8ee');
+      for (let k = 1; k < ch; k += 2) {
+        px(cxx - 1, cy0 + k, 2, 1, '#e2565f');
+        px(cxx - 1, cy0 + k, 1, 1, '#f2737a');
+      }
+      px(cxx + 1, cy0, 1, ch, 'rgba(160,90,50,.25)');
+      const ignite = Math.min(1, Math.max(0, (t - (1.5 + i * 0.4)) * 3));
+      if (ignite > 0) candleFlame(cxx, cy0, t, i);
+    }
+  }
+
+  function candleFlame(x, yTop, t, i) {
+    const flick = Math.sin(t * 9 + i * 1.9);
+    const h = Math.max(1, 2 + (flick > 0 ? 1 : 0));
+    const r = 4 + flick;
+    const cy = yTop - h * 0.5;
+    const rg = ctx.createRadialGradient(x, cy, 0, x, cy, r);
+    rg.addColorStop(0, 'rgba(255,216,140,.55)');
+    rg.addColorStop(0.45, 'rgba(255,150,60,.20)');
+    rg.addColorStop(1, 'rgba(255,120,40,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rg;
+    ctx.fillRect(Math.round(x - r), Math.round(cy - r), Math.round(r * 2), Math.round(r * 2));
+    ctx.restore();
+    px(x, yTop - h, 1, h, '#ff9c2e');
+    px(x, yTop - h, 1, 1, '#fff6cf');
+  }
+
+  function drawAstros(gm) {
+    const sc = S >= 4 ? 1 : 2;
+    sprite(gm.a1x, gm.gy - ASTRO_SIT.length * sc + sc, ASTRO_SIT, false, sc);
+    sprite(gm.a2x, gm.gy - ASTRO_SIT.length * sc, ASTRO_SIT, true, sc);
+    sprite(gm.a3x, gm.gy - ASTRO_STAND.length * sc, ASTRO_STAND, false, sc);
+  }
+
+  function updateEmbers(t) {
+    const gm = sceneGeom();
+    const cap = reduceMotion ? 18 : 90;
+    if (embers.length < cap && Math.random() < 0.6) {
+      embers.push({
+        x: gm.fireX + (Math.random() - 0.5) * gm.fireS * 2.2,
+        y: gm.gy - Math.random() * gm.fireS * 1.6,
+        vx: (Math.random() - 0.5) * 0.14, vy: -(0.12 + Math.random() * 0.30),
+        a: 0.6 + Math.random() * 0.4, life: 0, max: 70 + Math.random() * 100,
+        s: Math.random() < 0.18 ? 2 : 1,
+        c: Math.random() < 0.55 ? '#ffd88a' : (Math.random() < 0.6 ? '#ffab52' : '#fff4d2')
+      });
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i];
+      e.x += e.vx + Math.sin(t * 1.4 + e.life * 0.09) * 0.03;
+      e.y += e.vy;
+      e.life++;
+      if (e.life > e.max || e.y < -4) { embers.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, 1 - e.life / e.max) * e.a;
+      ctx.fillStyle = e.c;
+      ctx.fillRect(Math.round(e.x), Math.round(e.y), e.s, e.s);
+    }
+    ctx.restore();
+  }
+
+  function drawFlies(t) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < flies.length; i++) {
+      const f = flies[i];
+      const x = f.x + Math.sin(t * f.sp + f.p) * 2.5;
+      const y = f.y + Math.cos(t * f.sp * 0.7 + f.p) * 1.8;
+      const b = 0.35 + 0.65 * Math.max(0, Math.sin(t * 1.9 + f.p * 3));
+      ctx.globalAlpha = b * 0.85;
+      ctx.fillStyle = '#d8f56a';
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      ctx.globalAlpha = b * 0.18;
+      ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+    }
+    ctx.restore();
+  }
+
+  /* ==========================================================
+     渲染
+     ========================================================== */
+  function render(now) {
+    const t = (now - t0) / 1000;
+
+    if (screen === 'box') {
+      drawRoom(t);
+      drawBox(t);
+      drawKeys();
+    } else {
+      const ft = (now - finaleStart) / 1000;
+      const gm = sceneGeom();
+      drawSky(ft, gm);
+      drawTrees(gm);
+      drawGround(ft, gm);
+      drawFire(ft, gm);
+      drawCake(ft, gm);
+      drawAstros(gm);
+      updateEmbers(ft);
+      drawFlies(ft);
+
+      const lit = Math.min(1, Math.max(0, ft / 1.4));
+      if (lit < 1) {
+        ctx.fillStyle = 'rgba(4,6,14,' + (1 - lit).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+      const vg = ctx.createRadialGradient(W / 2, H * 0.42, H * 0.3, W / 2, H * 0.42, H * 0.95);
+      vg.addColorStop(0, 'rgba(2,3,8,0)');
+      vg.addColorStop(1, 'rgba(2,3,8,.55)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  /* ==========================================================
+     交互
+     ========================================================== */
+  for (let i = 0; i < 5; i++) {
+    const b = document.createElement('button');
+    b.className = 'key';
+    b.type = 'button';
+    b.textContent = String(i + 1);
+    b.setAttribute('aria-label', '琴键 ' + (i + 1));
+    (function (idx) {
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        arm();
+        pressKey(idx);
+      });
+    })(i);
+    keysEl.appendChild(b);
+    keyBtns.push(b);
+  }
+
+  f12El.addEventListener('click', function () { arm(); openConsole(); });
+  muteEl.addEventListener('click', function () { arm(); toggleMute(); });
+
+  window.addEventListener('keydown', function (e) {
+    if (conOpen) { if (e.key === 'Escape') closeConsole(); return; }
+    const n = ['1', '2', '3', '4', '5'].indexOf(e.key);
+    if (n >= 0 && screen === 'box') { arm(); pressKey(n); }
+  });
+
+  function pressKey(i) {
+    if (locked || screen !== 'box') return;
+    pluck(KEY_FREQ[i], null, 1.9, 0.34);
+    pressed[i] = performance.now();
+
+    if (!hintOn) {
+      hintOn = true;
+      hintEl.textContent = CONFIG.hint;
+      hintEl.classList.add('show');
+      if (isTouch) f12El.classList.add('show');
+    }
+
+    input.push(i);
+    for (let k = 0; k < input.length; k++) {
+      if (input[k] !== SEQ[k]) { input = []; return; }
+    }
+    if (input.length === SEQ.length) openBox();
+  }
+
+  function openBox() {
+    locked = true;
+    setTimeout(function () {
+      screen = 'finale';
+      finaleStart = performance.now();
+      L.gy = Math.round(H * 0.615);
+      seed();
+
+      hintEl.style.display = 'none';
+      f12El.style.display = 'none';
+      keysEl.style.display = 'none';
+      wishEl.classList.add('show');
+
+      revealChord();
+      startBgm();
+      document.title = '生日快乐';
+      typeWish();
+    }, 900);
+  }
+
+  /* 逐字打出祝福 */
+  function typeWish() {
+    wishName.textContent = CONFIG.friendName;
+    wishLines.innerHTML = '';
+
+    const lines = CONFIG.wishes.slice();
+    let li = 0;
+
+    function nextLine() {
+      if (li >= lines.length) return;
+      const p = document.createElement('p');
+      const span = document.createElement('span');
+      const caret = document.createElement('span');
+      caret.className = 'caret';
+      caret.textContent = '▌';
+      p.appendChild(span); p.appendChild(caret);
+      wishLines.appendChild(p);
+
+      const s = lines[li++];
+      if (reduceMotion) { span.textContent = s; caret.remove(); nextLine(); return; }
+
+      let ci = 0;
+      (function tick() {
+        if (ci < s.length) {
+          span.textContent += s[ci++];
+          setTimeout(tick, 55);
+        } else {
+          setTimeout(function () { caret.remove(); nextLine(); }, 380);
+        }
+      })();
+    }
+    setTimeout(nextLine, 600);
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    muteEl.textContent = muted ? '×' : '♪';
+    if (master) master.gain.value = muted ? 0 : 0.85;
+    if (bgmEl) bgmEl.muted = muted;
+    if (muted) stopBgm();
+    else if (screen === 'finale') startBgm();
+  }
+
+  /* ==========================================================
+     控制台
+     ========================================================== */
+  const con = $('#con');
+  const conBody = $('#conBody');
+
+  function openConsole() {
+    if (!hintOn) {
+      hintOn = true;
+      hintEl.textContent = CONFIG.hint;
+      hintEl.classList.add('show');
+      if (isTouch) f12El.classList.add('show');
+    }
+    conOpen = true;
+    con.classList.add('show');
+    if (!conBody.dataset.built) {
+      conBody.innerHTML =
+        '<div class="ln"><span class="c">&lt;!DOCTYPE html&gt;</span></div>' +
+        '<div class="ln"><span class="t">&lt;html</span> <span class="a">lang</span>=<span class="s">"zh-CN"</span><span class="t">&gt;</span></div>' +
+        '<div class="ln i1"><span class="t">&lt;head&gt;</span> … <span class="t">&lt;/head&gt;</span></div>' +
+        '<div class="ln i1"><span class="t">&lt;body&gt;</span></div>' +
+        '<div class="ln i2"><span class="t">&lt;div</span> <span class="a">id</span>=<span class="s">"wrap"</span><span class="t">&gt;</span></div>' +
+        '<div class="ln i3"><span class="t">&lt;div</span> <span class="a">id</span>=<span class="s">"stage"</span><span class="t">&gt;</span></div>' +
+        '<div class="ln i4"><span class="t">&lt;canvas</span> <span class="a">id</span>=<span class="s">"art"</span><span class="t">&gt;&lt;/canvas&gt;</span></div>' +
+        '<div class="ln i3"><span class="t">&lt;/div&gt;</span></div>' +
+        '<div class="ln i2"><span class="t">&lt;/div&gt;</span></div>' +
+        '<div class="ln i2"><span class="c">&lt;!--</span></div>' +
+        '<div class="note">' +
+        '<div class="note-title">记事本 #' + CONFIG.dateCode + '</div>' +
+        '<p>这是值得庆祝的一天，<br>几十年前的今日，她来到了这个世界上。</p>' +
+        '<p>月份在前 日子在后，<br>乐谱正藏在另一条路由上，<br>也许在这里接上该日志的序号，会有新的收获。</p>' +
+        '</div>' +
+        '<div class="ln i2"><span class="c">--&gt;</span></div>' +
+        '<div class="ln i1"><span class="t">&lt;/body&gt;</span></div>' +
+        '<div class="ln"><span class="t">&lt;/html&gt;</span></div>';
+      conBody.dataset.built = '1';
+    }
+  }
+
+  function closeConsole() {
+    conOpen = false;
+    con.classList.remove('show');
+  }
+
+  $('#conClose').addEventListener('click', closeConsole);
+  con.addEventListener('click', function (e) { if (e.target === con) closeConsole(); });
+
+  /* ==========================================================
+     启动
+     ========================================================== */
+  window.addEventListener('resize', function () {
+    ruler();
+    if (screen === 'finale') { L.gy = Math.round(H * 0.615); seed(); }
+  });
+
+  // 电脑端根本不放这个按钮
+  if (!isTouch) f12El.style.display = 'none';
+
+  // 真正的开发者工具控制台：电脑上按 F12 看到的就是这些
+  try {
+    console.log('%c██ 箱子控制台 v0.4 ██', 'color:#e9bd77;font-size:13px;font-weight:bold');
+    console.log('%c这里没有音乐。只有一份记事本。', 'color:#8d8577');
+    console.log('%c记事本 #' + CONFIG.dateCode, 'color:#e9bd77');
+    console.log('%c这是值得庆祝的一天，', 'color:#c8c1b2');
+    console.log('%c几十年前的今日，她来到了这个世界上。', 'color:#c8c1b2');
+    console.log('%c月份在前 日子在后，乐谱正藏在另一条路由上，', 'color:#c8c1b2');
+    console.log('%c也许在这里接上该日志的序号，会有新的收获。', 'color:#c8c1b2');
+  } catch (e) {}
+
+  ruler();
+  t0 = performance.now();
+  requestAnimationFrame(render);
+
+})();
+</script>
+</body>
+</html>

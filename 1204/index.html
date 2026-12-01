@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d16">
+<title>112143</title>
+<link rel="stylesheet" href="../pixelfont.css">
+
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:#120d16;
+    color:#e9dcc4;
+    font-family:'Zpix', ui-monospace, monospace;
+    font-size:24px;
+    line-height:36px;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+    -webkit-user-select:none;user-select:none;
+    display:grid; place-items:center;
+    padding:24px 20px;
+    overflow:auto;
+  }
+
+  body::before{
+    content:'';
+    position:fixed; inset:0; pointer-events:none;
+    background: radial-gradient(70% 55% at 50% 42%, #2a1b24 0%, #120d16 62%, #0a070d 100%);
+  }
+  body::after{
+    content:'';
+    position:fixed; inset:0; pointer-events:none;
+    background: radial-gradient(80% 60% at 50% 45%, transparent 45%, rgba(0,0,0,.55) 100%);
+  }
+
+  main{ position:relative; z-index:2; width:min(680px,100%); text-align:center }
+
+  h1{
+    margin:0 0 44px;
+    font-size:48px; line-height:50px; font-weight:400;
+    letter-spacing:12px; text-indent:12px;
+    color:#ffd9a0;
+    text-shadow:0 4px 0 #3a1608;
+  }
+
+  /* ---------- 五线谱 ---------- */
+  .staff{
+    position:relative;
+    height:180px;
+    margin:0 auto 34px;
+    width:min(560px,100%);
+  }
+  .staff .line{
+    position:absolute; left:0; right:0; height:3px;
+    background:#332839;
+  }
+  .staff .line:nth-child(1){ top:30px }
+  .staff .line:nth-child(2){ top:60px }
+  .staff .line:nth-child(3){ top:90px }
+  .staff .line:nth-child(4){ top:120px }
+  .staff .line:nth-child(5){ top:150px }
+
+  .note{
+    position:absolute;
+    width:16px; height:12px;
+    background:#f0c078;
+    box-shadow:0 0 0 3px #120d16, 0 0 14px rgba(255,190,110,.5);
+    transform:translate(-50%,-50%);
+  }
+  .note::after{
+    content:'';
+    position:absolute;
+    right:-3px; top:-36px;
+    width:3px; height:36px;
+    background:#e9bd77;
+  }
+
+  /* ---------- 数字 ---------- */
+  .digits{
+    display:flex; justify-content:center;
+    gap:12px; margin:26px 0 40px;
+  }
+  .digit{
+    width:72px; height:88px;
+    font-family:inherit; font-size:40px; line-height:1;
+    color:#ffd9a0;
+    background:#1b1420;
+    border:3px solid #4a3a3a;
+    border-bottom-color:#0e0a11;
+    border-right-color:#0e0a11;
+    cursor:pointer;
+    padding:0;
+  }
+  .digit:hover{ background:#241a28; border-color:#6a5340 }
+  .digit:active{ transform:translateY(3px) }
+
+  .play{
+    font-family:inherit; font-size:24px; line-height:1;
+    color:#ffe7c8;
+    background:#1b1420;
+    border:3px solid #5a4a3a;
+    border-bottom-color:#0e0a11;
+    border-right-color:#0e0a11;
+    padding:16px 30px;
+    cursor:pointer;
+    letter-spacing:3px;
+  }
+  .play:hover{ background:#241a28 }
+  .play:active{ transform:translateY(3px) }
+
+  .back{
+    display:inline-block;
+    margin-top:44px;
+    color:#9a8878;
+    font-size:24px;
+    text-decoration:none;
+    letter-spacing:3px;
+    border-bottom:3px solid #3a2f30;
+    padding-bottom:6px;
+  }
+  .back:hover{ color:#ffd9a0; border-color:#6a5340 }
+
+  @media (max-width:520px){
+    body{ padding:16px 12px; font-size:24px }
+    h1{ font-size:36px; line-height:38px; letter-spacing:8px; text-indent:8px; margin-bottom:28px }
+    .staff{ height:130px; margin-bottom:22px }
+    .staff .line{ height:2px }
+    .staff .line:nth-child(1){ top:20px }
+    .staff .line:nth-child(2){ top:42px }
+    .staff .line:nth-child(3){ top:64px }
+    .staff .line:nth-child(4){ top:86px }
+    .staff .line:nth-child(5){ top:108px }
+    .note{ width:14px; height:11px }
+    .note::after{ width:2px; height:28px; bottom:8px; right:-2px }
+    .digit{ width:48px; height:60px; font-size:26px }
+    .digits{ gap:7px; margin:18px 0 28px }
+    .play{ font-size:24px; padding:12px 20px }
+    .back{ font-size:24px; margin-top:30px }
+  }</style>
+</head>
+
+<body>
+<main>
+  <h1>乐 谱</h1>
+
+  <div class="staff" id="staff">
+    <span class="line"></span><span class="line"></span><span class="line"></span>
+    <span class="line"></span><span class="line"></span>
+  </div>
+
+  <div class="digits" id="digits">
+    <button class="digit" type="button">1</button>
+    <button class="digit" type="button">1</button>
+    <button class="digit" type="button">2</button>
+    <button class="digit" type="button">1</button>
+    <button class="digit" type="button">4</button>
+    <button class="digit" type="button">3</button>
+  </div>
+
+  <button class="play" id="playBtn" type="button">▶ 听 一 遍</button>
+
+  <br>
+  <a class="back" href="../index.html">← 回 到 箱 子</a>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var SEQ = [1, 1, 2, 1, 4, 3];
+  var FREQ = [392.00, 440.00, 493.88, 523.25, 587.33];  // G4 A4 B4 C5 D5
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- 五线谱上的六个音 ---- */
+  var staff = document.getElementById('staff');
+  SEQ.forEach(function (n, i) {
+    var el = document.createElement('span');
+    el.className = 'note';
+    el.style.left = (10 + (80 / (SEQ.length - 1)) * i) + '%';
+    el.style.top = (88 - (n - 1) * 15) + '%';
+    staff.appendChild(el);
+  });
+
+  /* ---- 音频 ---- */
+  var ac = null, master = null;
+
+  function audio() {
+    if (!ac) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { ac = new AC(); } catch (e) { return null; }
+      master = ac.createGain();
+      master.gain.value = 0.85;
+      master.connect(ac.destination);
+    }
+    if (ac.state === 'suspended') ac.resume().catch(function () {});
+    return ac;
+  }
+
+  function pluck(freq, when, dur, vol) {
+    var c = audio(); if (!c) return;
+    var t = when == null ? c.currentTime : when;
+    dur = dur || 1.9;
+    vol = vol == null ? 0.34 : vol;
+
+    var bus = c.createGain();
+    bus.gain.setValueAtTime(0.0001, t);
+    bus.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    bus.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    bus.connect(master);
+
+    [[1, 1], [2, 0.20], [3, 0.07], [4.02, 0.028]].forEach(function (p) {
+      var o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = freq * p[0];
+      var g = c.createGain();
+      g.gain.value = p[1];
+      o.connect(g); g.connect(bus);
+      o.start(t); o.stop(t + dur + 0.06);
+    });
+  }
+
+  var digits = document.querySelectorAll('.digit');
+  Array.prototype.forEach.call(digits, function (btn, i) {
+    btn.addEventListener('click', function () {
+      pluck(FREQ[SEQ[i] - 1], null, 1.6, 0.32);
+    });
+  });
+
+  document.getElementById('playBtn').addEventListener('click', function (e) {
+    var c = audio(); if (!c) return;
+    var t0 = c.currentTime + 0.08;
+    SEQ.forEach(function (n, i) { pluck(FREQ[n - 1], t0 + i * 0.42, 1.9, 0.32); });
+    var b = e.currentTarget;
+    b.textContent = '♪ 正 在 播 放';
+    setTimeout(function () { b.textContent = '▶ 听 一 遍'; }, 3000);
+  });
+
+})();
+</script>
+</body>
+</html>
